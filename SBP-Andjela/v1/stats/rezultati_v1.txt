@@ -1,0 +1,30 @@
+REZULTATI v1 
+
+UPIT 1 - Gdje stojim u poređenju sa direktnom konkurencijom u mom gradu i mojoj kategoriji?-racunamo odstupanje od prosjecne ocjene
+  Trajanje: 122 561 ms (~2 min 3s)
+  Broj rezultata: 11
+  Faze: 11 (group, match, lookup, unwind, match, unwind, group, match, unwind, project, match, sort, limit)
+
+UPIT 2 — Uticaj atributa biznisa na ocjenu i broj recenzija
+  Trajanje: 44 614 ms (~45 sekundi)
+  Koristi: review (7M) + business (150K)
+  Analiza: WiFi, rezervacije, delivery, price range
+
+
+UPIT 3 — Trajektorija zadovoljstva kupaca kroz vrijeme
+  Trajanje: 51 510 ms (~52 sekundi)
+  Koristi: review (7M) + business (150K) — bez indeksa
+  Analiza: poređenje recent (2020-2022) vs older (do 2019) prosjeka po biznisu
+ 
+
+UPIT 4 — Sta najbolji i najgori konkurenti rade drugacije? (TOP10 vs LOSIH10 po gradu)
+  Trajanje: 33 683 ms (~34 sekundi)
+  Koristi: review (7M) + business (150K) — bez indeksa
+  Analiza: 11 atributa (WiFi, rezervacije, delivery, outdoor, hours...) po 10 gradova
+
+
+UPIT 5 — Profil rizicnih biznisa: aktivni vs zatvoreni po kategoriji
+  Trajanje: 86 719 ms (~1 min 27s)
+  Koristi: review (7M, DVA prolaza) + business (150K) — bez indeksa
+  Analiza: 11 metrika po 9 kategorija, ukljucujuci kvalitet recenzija
+  

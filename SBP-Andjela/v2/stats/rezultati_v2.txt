@@ -1,0 +1,69 @@
+REZULTATI v2 
+
+Indeksi koji su kreirani:
+- business.business_id (ix_business_id) — ubrzava $lookup target
+- business.is_open + categories (ix_open_cat)
+- business.city + categories (ix_city_cat)
+- business.review_count (ix_review_count)
+- review.business_id (ix_r_business_id) — ubrzava $group
+- review.business_id + stars (ix_r_biz_stars)
+- review.business_id + date (ix_r_biz_date)
+- review_sample.business_id (ix_rs_business_id)
+
+UPIT 1 — Benchmark biznisa
+  v1: 122 561 ms
+  v2:   2 248 ms
+  Ubrzanje: 55x (98% redukcija)
+  Broj rezultata: 11 (isti kao v1)
+  Glavni razlog: indeksi ix_rs_business_id i ix_business_id ubrzavaju $group i $lookup
+
+UPIT 2 — Uticaj atributa biznisa na ocjenu i broj recenzija
+  v1: 44 614 ms
+  v2:    672 ms
+  Ubrzanje: 66x (98.5% redukcija)
+  Broj rezultata: isti kao v1 (13 288 wifi_free, 7 990 reservations_yes, isto)
+  Optimizacija:
+    - Restrukturiranje (Computed Pattern) — agregati r_stvarna_ocjena, r_udio_5,
+      r_broj_recenzija, r_broj_1 predhodno izracunati u business_enriched
+    - Indeks ix_be_open_cat ubrzava filter na is_open + categories
+    - Pipeline je u potpunosti unutar MongoDB-a — koristi $facet za paralelnu
+      agregaciju 7 dimenzija (wifi, rezervacije, delivery, price_range)
+    - Eliminisan svaki Python merge — sve radi MongoDB
+
+UPIT 3 — Trajektorija zadovoljstva kupaca kroz vrijeme
+  v1: 51 510 ms
+  v2:    333 ms
+  Ubrzanje: 155x (99.4% redukcija)
+  Broj rezultata: 30 (isti kao v1, TGH Urgent Care top 1)
+  Optimizacija:
+    - Bucketing Pattern — r_godisnji niz (godina, prosj, broj) ugnijezdjen u dokument
+    - Computed Pattern — r_recent_avg, r_older_avg, r_pad_u_recent predhodno izracunati
+    - Eliminisan dvostruki $group nad 7M recenzija
+    - Pipeline pao sa 9 faza na 4 ($match, $project, $sort, $limit)
+
+UPIT 4 — TOP10 vs DNO10 restorana po gradu
+  v1:  33 683 ms
+  v2:     412 ms
+  Ubrzanje: 82x (98.8% redukcija)
+  Optimizacija:
+    - Restrukturiranje (Computed Pattern) — r_stvarna_ocjena, r_broj_recenzija
+      vec izracunati u business_enriched
+    - Indeks ix_be_city_cat ubrzava filter po gradu i kategoriji
+    - Pipeline u potpunosti unutar MongoDB-a — $facet za paralelne TOP10/DNO10
+      $sort + $limit + $group sa $avg za sve atribute
+    - Eliminisana Python petlja za sortiranje i racunanje prosjeka
+
+UPIT 5 — Profil rizicnih biznisa: aktivni vs zatvoreni po kategoriji
+  v1: 86 719 ms
+  v2:    921 ms
+  Ubrzanje: 94x (98.9% redukcija)
+  Optimizacija:
+    - Restrukturiranje — SVI r_* agregati predhodno izracunati (osnovni, polarizacija,
+      sezonalni, trend) u business_enriched
+    - Eliminisana DVA prolaza kroz 7M recenzija (jedan za osnovne agregate,
+      jedan za sezonalne) — sve se sad cita iz vec izracunatih polja
+    - Pipeline u potpunosti unutar MongoDB-a — 8 etapa:
+      $match → $project (sa $let, $filter, $arrayElemAt za izvlacenje glavne kategorije)
+      → $match → $group (po kategorija + is_open) → $group (po kategoriji) → $project
+      (razdvoj AKTIVNI/ZATVORENI sa $filter + $arrayElemAt) → $match (min 30 biznisa)
+      → $project (RAZLIKA sa $subtract, $divide, $multiply) → $sort

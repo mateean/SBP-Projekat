@@ -1,0 +1,16 @@
+# Yelp dataset (previse veliko za github)
+archive/
+
+# Metabase JAR i baze
+metabase/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Mac
+.DS_Store
+
+# VS Code
+.vscode/
