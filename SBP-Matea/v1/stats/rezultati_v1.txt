@@ -1,0 +1,27 @@
+REZULTATI v1 (sirova sema, bez indeksa)
+
+UPIT 1 — Top 3 najbolje ocenjena mesta po gradu i kategoriji (vodic za turiste)
+  Kolekcija: review (7M) + $lookup business (150K), bez indeksa
+  Usko grlo: $group nad svim recenzijama + $lookup bez indeksa na business_id + $unwind kategorija
+  Trajanje: ~67546 ms          nReturned: 17325        totalDocsExamined: 6990280
+
+UPIT 2 — U kom mesecu je najbolje posetiti odredjeni grad (sezona zadovoljstva)
+  Kolekcija: review (7M) + $lookup business (150K), bez indeksa
+  Usko grlo: prolaz kroz svih 7M recenzija, parsiranje meseca iz datuma, $lookup bez indeksa
+  Trajanje: ~863633 ms     nReturned: 20 gradova     totalDocsExamined: ~6990280
+
+UPIT 3 — Beauty & Spa: najvece poboljsanje u 2021. godini
+  Kolekcija: business (filter Beauty&Spas) + $lookup review (7M), bez indeksa na review.business_id
+  Usko grlo: za svaki Beauty&Spa biznis prolazi kroz sve recenzije bez indeksa
+  Trajanje: ~138197 ms     nReturned: 20     totalDocsExamined: ~150346
+
+UPIT 4 — Korisnici u >10 gradova i omiljena destinacija
+  Kolekcija: user (filter review_count>=10000 i useful>=15000) + dvostruki $lookup review (7M) + business (150K), bez indeksa
+  Usko grlo: dvostruki $lookup bez indeksa — za svakog korisnika prolazi kroz sve recenzije pa sve biznise
+  Trajanje: ~301084 ms     nReturned: 3     totalDocsExamined: ~6990280
+
+UPIT 5 — Preporuke za nocni izlazak (grad, dan, kategorija)
+  Kolekcija: business (150K), bez indeksa
+  Usko grlo: dvostruki $unwind (dani radnog vremena x kategorije) multiplicira broj redova
+  Trajanje: ~7450 ms     nReturned: 4818     totalDocsExamined: ~150346
+

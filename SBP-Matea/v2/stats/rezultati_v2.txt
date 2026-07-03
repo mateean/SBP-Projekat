@@ -1,0 +1,38 @@
+REZULTATI v2 (restruktuirano + indeksi)
+
+
+Kreirani indeksi: vidi v2/create_indexes.py (business, user, review, review_sample)
+Nova kolekcija:   business_enriched (Computed + Bucketing + Denormalizacija)
+
+UPIT 1 — Top 3 po gradu i kategoriji
+  v1: ~67546 ms  ->  v2: ~3455 ms   (ubrzanje ~20x)
+  Optimizacija: r_stvarna_ocena i r_broj_recenzija su vec izracunati u business_enriched
+                -> nema $lookup nad 7M recenzija; indeks ix_be_open_cat ubrzava pocetni $match
+
+UPIT 2 — U kom mesecu je najbolje posetiti odredjeni grad (sezona zadovoljstva)
+  v1: ~863633 ms  ->  v2: ~2142 ms   (ubrzanje ~403x)
+  Optimizacija: Bucketing pattern (r_mesecni) — mesecni agregati su vec izracunati
+                po biznisu u business_enriched, pa nema prolaska kroz 7M recenzija
+                ni $lookup-a. Grupisanje po (grad, mesec) radi nad gotovim podacima.
+
+UPIT 3 — Beauty & Spa poboljsanje u 2021. godini
+  v1: ~138197 ms  ->  v2: ~977 ms   (ubrzanje ~141x)
+  Optimizacija: Bucketing pattern (r_godisnji) — godisnji agregati su vec u dokumentu,
+                nema prolaska kroz 7M recenzija ni $lookup-a.
+                Computed pattern (r_stvarna_ocena) — istorijski prosek predracunat.
+                Pipeline pao sa 8 faza na 4.
+
+UPIT 4 — Korisnici u >10 gradova i omiljena destinacija
+  v1: ~301084 ms  ->  v2: ~394 ms   (ubrzanje ~764x)
+  Optimizacija: indeks ix_u_review_count ubrzava filter korisnika (IXSCAN);
+                ix_r_user_id ubrzava lookup recenzija; ix_be_business_id lookup biznisa.
+  Napomena: v1 vreme iz mongosh testa pre nego sto su indeksi uticali na v1.
+
+UPIT 5 — Preporuke za nocni izlazak
+  v1: ~7450 ms  ->  v2: ~5062 ms   (ubrzanje ~1.5x)
+  Optimizacija: filter r_broj_recenzija >= 20 (predracunato polje iz business_enriched)
+                smanjuje broj biznisa PRE skupog dvostrukog $unwind;
+                indeks ix_be_open_cat ubrzava pocetni $match na is_open + categories.
+  Napomena: radi nad malom business kolekcijom (150K), pa je prostor za ubrzanje manji
+            nego kod upita koji rade nad review kolekcijom (7M).
+
